@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hong Kong Species Finder</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f8fafc; height: 100vh; overflow: hidden; }
+        
+        .app-container { display: flex; height: 100vh; }
+        
+        /* Sidebar */
+        .sidebar { width: 400px; background: white; border-right: 1px solid #e2e8f0; display: flex; flex-direction: column; overflow: hidden; }
+        .sidebar-header { padding: 24px; border-bottom: 1px solid #e2e8f0; }
+        .sidebar-content { flex: 1; overflow-y: auto; }
+        
+        /* Main content */
+        .main-content { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+        .content-header { background: white; padding: 20px 24px; border-bottom: 1px solid #e2e8f0; }
+        .content-body { flex: 1; padding: 24px; overflow-y: auto; }
+        
+        /* Header styles */
+        .app-title { font-size: 24px; font-weight: 700; color: #1e293b; margin-bottom: 8px; }
+        .app-subtitle { color: #64748b; font-size: 14px; }
+        
+        /* Search */
+        .search-section { padding: 20px; border-bottom: 1px solid #e2e8f0; }
+        .search-box { display: flex; flex-direction: column; gap: 12px; }
+        .search-input { padding: 12px; border: 2px solid #e2e8f0; border-radius: 8px; font-size: 14px; transition: border-color 0.2s; }
+        .search-input:focus { outline: none; border-color: #3b82f6; }
+        .search-buttons { display: flex; gap: 8px; }
+        .btn { padding: 10px 16px; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; font-weight: 500; transition: all 0.2s; }
+        .btn-primary { background: #3b82f6; color: white; }
+        .btn-primary:hover { background: #2563eb; }
+        .btn-secondary { background: #10b981; color: white; }
+        .btn-secondary:hover { background: #059669; }
+        
+        /* Stats */
+        .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 20px; border-bottom: 1px solid #e2e8f0; }
+        .stat-card { background: #f8fafc; padding: 16px; border-radius: 8px; text-align: center; }
+        .stat-number { font-size: 20px; font-weight: 700; color: #1e293b; }
+        .stat-label { font-size: 12px; color: #64748b; margin-top: 4px; }
+        
+        /* Species list */
+        .species-list { padding: 0 20px 20px; }
+        .species-card { border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; margin-bottom: 8px; cursor: pointer; transition: all 0.2s; }
+        .species-card:hover { background: #f1f5f9; border-color: #3b82f6; }
+        .species-card.active { background: #eff6ff; border-color: #3b82f6; }
+        .species-name { font-weight: 600; color: #1e293b; font-size: 14px; margin-bottom: 4px; }
+        .species-info { color: #64748b; font-size: 12px; }
+        
+        /* Main content area */
+        .welcome-screen { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; text-align: center; color: #64748b; }
+        .welcome-icon { font-size: 64px; margin-bottom: 16px; }
+        .welcome-title { font-size: 24px; font-weight: 600; color: #1e293b; margin-bottom: 8px; }
+        .welcome-text { font-size: 16px; }
+        
+        /* Species details */
+        .species-details { background: white; border-radius: 12px; padding: 24px; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+        .species-header { display: flex; gap: 24px; margin-bottom: 24px; }
+        .species-photo { width: 120px; height: 120px; border-radius: 12px; object-fit: cover; background: #f1f5f9; flex-shrink: 0; }
+        .species-info-main { flex: 1; }
+        .species-title { font-size: 28px; font-weight: 700; color: #1e293b; margin-bottom: 8px; }
+        .species-meta { color: #64748b; margin-bottom: 16px; }
+        .action-buttons { display: flex; gap: 12px; flex-wrap: wrap; }
+        .btn-action { padding: 10px 20px; border: none; border-radius: 8px; cursor: pointer; font-weight: 500; transition: all 0.2s; }
+        .btn-map { background: #3b82f6; color: white; }
+        .btn-map:hover { background: #2563eb; }
+        .btn-predict { background: #f59e0b; color: white; }
+        .btn-predict:hover { background: #d97706; }
+        .btn-predict:disabled { background: #9ca3af; cursor: not-allowed; }
+        
+        /* Maps */
+        .map-container { height: 500px; border-radius: 12px; overflow: hidden; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+        
+        /* Prediction info */
+        .prediction-info { background: #fef3c7; border: 1px solid #f59e0b; border-radius: 8px; padding: 16px; margin-bottom: 20px; }
+        .prediction-title { color: #92400e; font-weight: 600; margin-bottom: 8px; }
+        
+        /* Locations grid */
+        .locations-section { background: white; border-radius: 12px; padding: 24px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+        .locations-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-top: 16px; }
+        .location-card { background: #f8fafc; padding: 12px; border-radius: 8px; border-left: 4px solid #3b82f6; }
+        .location-district { font-weight: 600; color: #1e293b; margin-bottom: 4px; }
+        .location-info { color: #64748b; font-size: 14px; }
+        
+        /* Loading */
+        .loading { text-align: center; padding: 40px; color: #64748b; }
+        
+        /* Responsive */
+        @media (max-width: 768px) {
+            .app-container { flex-direction: column; }
+            .sidebar { width: 100%; height: 300px; }
+            .main-content { height: calc(100vh - 300px); }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar -->
+        <div class="sidebar">
+            <div class="sidebar-header">
+                <div class="app-title">🌿 HK Species</div>
+                <div class="app-subtitle">Biodiversity Explorer</div>
+            </div>
+            
+            <div class="search-section">
+                <div class="search-box">
+                    <select id="speciesSelect" class="search-input">
+                        <option value="">Select a species...</option>
+                    </select>
+                    <input type="text" id="searchInput" class="search-input" placeholder="Search species..." />
+                    <div class="search-buttons">
+                        <button class="btn btn-primary" onclick="searchSpecies()">Search</button>
+                        <button class="btn btn-secondary" onclick="showAllSpecies()">All</button>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="stats-grid" id="stats"></div>
+            
+            <div class="sidebar-content">
+                <div class="species-list" id="speciesList"></div>
+            </div>
+        </div>
+        
+        <!-- Main Content -->
+        <div class="main-content">
+            <div class="content-header">
+                <h2 id="contentTitle">Hong Kong Species Finder</h2>
+                <p id="contentSubtitle">Select a species from the sidebar to explore its distribution and predict future occurrences</p>
+            </div>
+            
+            <div class="content-body">
+                <div id="welcomeScreen" class="welcome-screen">
+                    <div class="welcome-icon">🔍</div>
+                    <div class="welcome-title">Explore Hong Kong's Biodiversity</div>
+                    <div class="welcome-text">Search for species in the sidebar to view their current distribution and predict 2025 occurrences using our CNN-LSTM model</div>
+                </div>
+                
+                <div id="speciesDetails" style="display: none;"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = `${window.location.protocol}//${window.location.host}/api`;
+        
+        // Load summary stats and species list on page load
+        async function loadStats() {
+            try {
+                const response = await fetch(`${API_BASE}/summary`);
+                const data = await response.json();
+                
+                document.getElementById('stats').innerHTML = `
+                    <div class="stat-card">
+                        <div class="stat-number">${data.total_species}</div>
+                        <div class="stat-label">Species</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-number">${data.total_occurrences}</div>
+                        <div class="stat-label">Records</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-number">${data.total_districts}</div>
+                        <div class="stat-label">Districts</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-number">${data.families.length}</div>
+                        <div class="stat-label">Families</div>
+                    </div>
+                `;
+            } catch (error) {
+                console.error('Failed to load stats:', error);
+            }
+        }
+        
+        // Load species list for dropdown
+        async function loadSpeciesList() {
+            try {
+                const response = await fetch(`${API_BASE}/species/list`);
+                const data = await response.json();
+                
+                const select = document.getElementById('speciesSelect');
+                select.innerHTML = '<option value="">Select a species...</option>';
+                
+                data.species.forEach(species => {
+                    const option = document.createElement('option');
+                    option.value = species.scientific_name;
+                    option.textContent = `${species.scientific_name} (${species.family}) - ${species.occurrences_count} occurrences`;
+                    select.appendChild(option);
+                });
+                
+                // Add event listener for species selection
+                select.addEventListener('change', function() {
+                    if (this.value) {
+                        showSpeciesDetails(this.value);
+                    }
+                });
+                
+            } catch (error) {
+                console.error('Failed to load species list:', error);
+            }
+        }
+        
+        // Get species photo from Wikipedia
+        async function getSpeciesPhoto(scientificName) {
+            try {
+                // First, get the Wikipedia page
+                const searchResponse = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(scientificName)}`);
+                if (!searchResponse.ok) throw new Error('No Wikipedia page');
+                
+                const searchData = await searchResponse.json();
+                if (searchData.thumbnail && searchData.thumbnail.source) {
+                    return searchData.thumbnail.source.replace(/\/\d+px-/, '/300px-'); // Get higher resolution
+                }
+                
+                // Fallback: try iNaturalist
+                const inatResponse = await fetch(`https://api.inaturalist.org/v1/taxa?q=${encodeURIComponent(scientificName)}&per_page=1`);
+                if (inatResponse.ok) {
+                    const inatData = await inatResponse.json();
+                    if (inatData.results && inatData.results[0] && inatData.results[0].default_photo) {
+                        return inatData.results[0].default_photo.medium_url;
+                    }
+                }
+                
+                return null;
+            } catch (error) {
+                return null;
+            }
+        }
+        
+        // Search for species
+        async function searchSpecies() {
+            const query = document.getElementById('searchInput').value.trim();
+            if (!query) return;
+            
+            await displaySpeciesResults(query);
+        }
+        
+        // Show all species
+        async function showAllSpecies() {
+            const speciesListDiv = document.getElementById('speciesList');
+            
+            speciesListDiv.innerHTML = '<div class="loading">Loading all species...</div>';
+            
+            try {
+                const response = await fetch(`${API_BASE}/species/list?limit=100`);
+                
+                if (!response.ok) {
+                    throw new Error('Failed to load species');
+                }
+                
+                const data = await response.json();
+                
+                // Create species cards
+                const speciesCards = data.species.map(species => `
+                    <div class="species-card" onclick="showSpeciesDetails('${species.scientific_name}')">
+                        <div class="species-name">${species.scientific_name}</div>
+                        <div class="species-info">
+                            ${species.family} • ${species.occurrences_count} records
+                        </div>
+                    </div>
+                `).join('');
+                
+                speciesListDiv.innerHTML = speciesCards;
+                
+            } catch (error) {
+                speciesListDiv.innerHTML = '<div class="loading">Failed to load species</div>';
+            }
+        }
+        
+        // Display species search results
+        async function displaySpeciesResults(query) {
+            const speciesListDiv = document.getElementById('speciesList');
+            
+            speciesListDiv.innerHTML = '<div class="loading">Searching...</div>';
+            
+            try {
+                const url = query ? `${API_BASE}/species/search?q=${encodeURIComponent(query)}` : `${API_BASE}/species/search`;
+                const response = await fetch(url);
+                
+                if (!response.ok) {
+                    throw new Error('No species found');
+                }
+                
+                const data = await response.json();
+                
+                // Create species cards
+                const speciesCards = data.results.map(species => `
+                    <div class="species-card" onclick="showSpeciesDetails('${species.scientific_name}')">
+                        <div class="species-name">${species.scientific_name}</div>
+                        <div class="species-info">
+                            ${species.family} • ${species.occurrences_count} records • ${species.districts_count} districts
+                        </div>
+                    </div>
+                `).join('');
+                
+                speciesListDiv.innerHTML = speciesCards;
+                
+            } catch (error) {
+                const message = query ? `No species found matching "${query}"` : 'No species data available';
+                speciesListDiv.innerHTML = `<div class="loading">${message}</div>`;
+            }
+        }
+        
+        // Show detailed species information
+        async function showSpeciesDetails(speciesName) {
+            const welcomeScreen = document.getElementById('welcomeScreen');
+            const speciesDetailsDiv = document.getElementById('speciesDetails');
+            const contentTitle = document.getElementById('contentTitle');
+            const contentSubtitle = document.getElementById('contentSubtitle');
+            
+            // Hide welcome screen and show details
+            welcomeScreen.style.display = 'none';
+            speciesDetailsDiv.style.display = 'block';
+            
+            // Update header
+            contentTitle.textContent = speciesName;
+            contentSubtitle.textContent = 'Species distribution and prediction analysis';
+            
+            // Highlight selected species in sidebar
+            document.querySelectorAll('.species-card').forEach(card => card.classList.remove('active'));
+            event.target.closest('.species-card')?.classList.add('active');
+            
+            speciesDetailsDiv.innerHTML = '<div class="loading">Loading species data...</div>';
+            
+            try {
+                const [response, photoUrl] = await Promise.all([
+                    fetch(`${API_BASE}/species/${encodeURIComponent(speciesName)}`),
+                    getSpeciesPhoto(speciesName)
+                ]);
+                
+                const data = await response.json();
+                const species = data.species;
+                
+                // Group locations by district
+                const locationsByDistrict = {};
+                species.locations.forEach(loc => {
+                    if (!locationsByDistrict[loc.district]) {
+                        locationsByDistrict[loc.district] = [];
+                    }
+                    locationsByDistrict[loc.district].push(loc);
+                });
+                
+                speciesDetailsDiv.innerHTML = `
+                    <div class="species-details">
+                        <div class="species-header">
+                            ${photoUrl ? `<img src="${photoUrl}" alt="${species.scientific_name}" class="species-photo" onerror="this.style.display='none'">` : '<div class="species-photo"></div>'}
+                            <div class="species-info-main">
+                                <h1 class="species-title">${species.scientific_name}</h1>
+                                <div class="species-meta">
+                                    <strong>Family:</strong> ${species.family} • 
+                                    <strong>Records:</strong> ${data.total_occurrences} • 
+                                    <strong>Districts:</strong> ${data.districts_count} • 
+                                    <strong>Latest:</strong> ${new Date(species.latest_date).toLocaleDateString()}
+                                </div>
+                                <div class="action-buttons">
+                                    <button class="btn-action btn-map" onclick="toggleMap('${species.scientific_name}')" id="mapToggle">📍 Show Distribution</button>
+                                    <button class="btn-action btn-predict" onclick="predict2025('${species.scientific_name}')" id="predictBtn">🔮 Predict 2025</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div id="speciesMap" class="map-container" style="display: none;"></div>
+                    <div id="predictionInfo" class="prediction-info" style="display: none;"></div>
+                    <div id="predictionMap" class="map-container" style="display: none;"></div>
+                    
+                    <div class="locations-section">
+                        <h3>Distribution by District</h3>
+                        <div class="locations-grid">
+                            ${Object.entries(locationsByDistrict).map(([district, locations]) => `
+                                <div class="location-card">
+                                    <div class="location-district">${district}</div>
+                                    <div class="location-info">
+                                        ${locations.length} record${locations.length > 1 ? 's' : ''}<br>
+                                        Latest: ${new Date(Math.max(...locations.map(l => new Date(l.date)))).toLocaleDateString()}
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+                
+                // Initialize map data for later use
+                window.currentSpeciesName = species.scientific_name;
+                
+            } catch (error) {
+                speciesDetailsDiv.innerHTML = '<div class="loading">Failed to load species details</div>';
+            }
+        }
+        
+        // Allow Enter key to search
+        document.getElementById('searchInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                searchSpecies();
+            }
+        });
+        
+        let speciesMap = null;
+        let predictionMap = null;
+        
+        // Toggle map display
+        async function toggleMap(speciesName) {
+            const mapContainer = document.getElementById('speciesMap');
+            const toggleButton = document.getElementById('mapToggle');
+            
+            if (mapContainer.style.display === 'none') {
+                // Show map
+                mapContainer.style.display = 'block';
+                toggleButton.textContent = '🗺️ Hide Distribution';
+                
+                // Load map data and create map
+                await loadSpeciesMap(speciesName);
+            } else {
+                // Hide map
+                mapContainer.style.display = 'none';
+                toggleButton.textContent = '📍 Show Distribution';
+                
+                // Destroy existing map
+                if (speciesMap) {
+                    speciesMap.remove();
+                    speciesMap = null;
+                }
+            }
+        }
+        
+        // Load and display species occurrence map
+        async function loadSpeciesMap(speciesName) {
+            try {
+                // Get map data from API
+                const response = await fetch(`${API_BASE}/species/${encodeURIComponent(speciesName)}/map`);
+                if (!response.ok) throw new Error('No map data');
+                
+                const mapData = await response.json();
+                console.log('Map data received:', mapData); // Debug log
+                
+                // Create map centered on Hong Kong
+                speciesMap = L.map('speciesMap').setView([22.3193, 114.1694], 10);
+                
+                // Add OpenStreetMap tiles
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '© OpenStreetMap contributors'
+                }).addTo(speciesMap);
+                
+                // Add GeoJSON layer directly
+                if (mapData.features && mapData.features.length > 0) {
+                    const bounds = [];
+                    
+                    // Create GeoJSON layer
+                    const geoJsonLayer = L.geoJSON(mapData, {
+                        style: {
+                            color: '#007AFF',
+                            weight: 2,
+                            opacity: 0.8,
+                            fillOpacity: 0.3
+                        },
+                        onEachFeature: function(feature, layer) {
+                            // Add popup with occurrence info
+                            const props = feature.properties;
+                            layer.bindPopup(`
+                                <strong>${props.scientific_name || speciesName}</strong><br>
+                                <strong>District:</strong> ${props.name_en || 'Unknown'}<br>
+                                <strong>Date:</strong> ${props.date || 'Unknown'}<br>
+                                <strong>Family:</strong> ${props.family || 'Unknown'}
+                            `);
+                            
+                            // Get bounds for fitting
+                            if (layer.getBounds) {
+                                const layerBounds = layer.getBounds();
+                                bounds.push([layerBounds.getSouth(), layerBounds.getWest()]);
+                                bounds.push([layerBounds.getNorth(), layerBounds.getEast()]);
+                            }
+                        }
+                    }).addTo(speciesMap);
+                    
+                    // Fit map to show all features
+                    if (bounds.length > 0) {
+                        speciesMap.fitBounds(bounds, { padding: [20, 20] });
+                    } else {
+                        // Fallback: fit to GeoJSON layer bounds
+                        speciesMap.fitBounds(geoJsonLayer.getBounds(), { padding: [20, 20] });
+                    }
+                    
+                    console.log(`Added ${mapData.features.length} features to map`); // Debug log
+                } else {
+                    // No occurrence data, show Hong Kong overview
+                    L.marker([22.3193, 114.1694]).addTo(speciesMap)
+                        .bindPopup(`<strong>${speciesName}</strong><br>No specific location data available`)
+                        .openPopup();
+                }
+                
+            } catch (error) {
+                console.error('Failed to load map:', error);
+                document.getElementById('speciesMap').innerHTML = '<div style="padding: 20px; text-align: center; color: #666;">Map data not available</div>';
+            }
+        }
+        
+        // Predict 2025 occurrences
+        async function predict2025(speciesName) {
+            const predictionInfo = document.getElementById('predictionInfo');
+            const predictionMapContainer = document.getElementById('predictionMap');
+            const predictBtn = document.getElementById('predictBtn'); // Fixed selector
+            
+            // Show loading state
+            predictionInfo.style.display = 'block';
+            predictionInfo.innerHTML = `
+                <div class="prediction-title">🔮 Predicting 2025 Occurrences</div>
+                <div>Loading cached predictions...</div>
+            `;
+            
+            if (predictBtn) {
+                predictBtn.disabled = true;
+                predictBtn.textContent = '⏳ Loading...';
+            }
+            
+            try {
+                console.log('Fetching predictions for:', speciesName);
+                const response = await fetch(`${API_BASE}/species/${encodeURIComponent(speciesName)}/predict-2025`);
+                
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    console.error('API Error:', response.status, errorText);
+                    throw new Error(`Prediction failed: ${response.status}`);
+                }
+                
+                const predictionData = await response.json();
+                console.log('Full prediction response:', predictionData);
+                
+                // Check if we have valid prediction data
+                if (!predictionData || (!predictionData.features && !predictionData.prediction_info)) {
+                    throw new Error('No prediction data received');
+                }
+                
+                // Show prediction info
+                const info = predictionData.prediction_info || {};
+                predictionInfo.innerHTML = `
+                    <div class="prediction-title">🔮 2025 Prediction Results</div>
+                    <p><strong>Species:</strong> ${info.species_name || speciesName}</p>
+                    <p><strong>Predicted Locations:</strong> ${info.predicted_locations || (predictionData.features ? predictionData.features.length : 0)}</p>
+                    <p><strong>Model:</strong> CNN-LSTM Neural Network</p>
+                    <p><strong>Status:</strong> Loaded from cache</p>
+                `;
+                
+                // Show prediction map
+                predictionMapContainer.style.display = 'block';
+                
+                // Create prediction map
+                if (predictionMap) {
+                    predictionMap.remove();
+                }
+                
+                predictionMap = L.map('predictionMap').setView([22.3193, 114.1694], 10);
+                
+                // Add map tiles
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '© OpenStreetMap contributors'
+                }).addTo(predictionMap);
+                
+                // Add prediction grid boxes
+                if (predictionData.features && predictionData.features.length > 0) {
+                    console.log(`Processing ${predictionData.features.length} prediction features`);
+                    const bounds = [];
+                    
+                    predictionData.features.forEach((feature, index) => {
+                        if (feature.geometry && feature.geometry.type === 'Polygon') {
+                            const coords = feature.geometry.coordinates[0];
+                            const likelihood = feature.properties?.likelihood || 0.5;
+                            
+                            console.log(`Feature ${index}: likelihood = ${likelihood}`);
+                            
+                            // Better likelihood visualization (0-1 range)
+                            const intensity = Math.max(0.1, Math.min(likelihood, 1.0));
+                            const fillOpacity = 0.3 + (intensity * 0.4); // 0.3 to 0.7 opacity
+                            
+                            const polygon = L.polygon(coords.map(coord => [coord[1], coord[0]]), {
+                                fillColor: '#FF6B35',
+                                color: '#FF4500',
+                                weight: 1,
+                                opacity: 0.8,
+                                fillOpacity: fillOpacity
+                            }).addTo(predictionMap);
+                            
+                            // Add bounds for map fitting
+                            const center = polygon.getBounds().getCenter();
+                            bounds.push([center.lat, center.lng]);
+                            
+                            // Add popup with detailed info
+                            polygon.bindPopup(`
+                                <strong>📦 Predicted Grid Cell</strong><br>
+                                <strong>Species:</strong> ${speciesName}<br>
+                                <strong>Year:</strong> 2025<br>
+                                <strong>Grid #:</strong> ${index + 1}<br>
+                                <strong>Likelihood:</strong> ${(likelihood * 100).toFixed(1)}%<br>
+                                <strong>Model:</strong> CNN-LSTM
+                            `);
+                        }
+                    });
+                    
+                    // Fit map to show all predictions
+                    if (bounds.length > 0) {
+                        predictionMap.fitBounds(bounds, { padding: [20, 20] });
+                    }
+                    
+                    console.log(`Successfully added ${bounds.length} prediction polygons to map`);
+                } else {
+                    console.log('No prediction features found in response');
+                    // No predictions - show message
+                    const noDataDiv = document.createElement('div');
+                    noDataDiv.style.cssText = 'position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(255,255,255,0.9); padding: 20px; border-radius: 8px; text-align: center; z-index: 1000;';
+                    noDataDiv.innerHTML = `<strong>${speciesName}</strong><br>No predictions available for 2025<br><small>Check console for details</small>`;
+                    document.getElementById('predictionMap').appendChild(noDataDiv);
+                }
+                
+            } catch (error) {
+                console.error('Prediction error:', error);
+                predictionInfo.innerHTML = `
+                    <div class="prediction-title">❌ Prediction Error</div>
+                    <p>Failed to load predictions: ${error.message}</p>
+                    <p>Check browser console for details.</p>
+                `;
+            } finally {
+                if (predictBtn) {
+                    predictBtn.disabled = false;
+                    predictBtn.textContent = '🔮 Predict 2025';
+                }
+            }
+        }
+        
+        // Load stats and species list when page loads
+        loadStats();
+        loadSpeciesList();
+    </script>
+</body>
+</html>
